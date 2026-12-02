@@ -1,13 +1,17 @@
 /**
  * Before/After comparison data, kept separate from presentation.
  *
- * Imagery: EOX Sentinel-2 cloudless annual mosaics (free, no key).
+ * Imagery: EOX Sentinel-2 cloudless annual mosaics (no key; non-commercial
+ * CC BY-NC-SA 4.0 with required attribution).
  * To use Google Earth Engine results later, replace `layer(year)`
  * with the EE tile-URL template — the component needs no changes.
  */
 
+export const SENTINEL_MOSAIC_YEAR = 2025;
 export const EOX_ATTRIBUTION =
-  "Imagery: EOX Sentinel-2 cloudless mosaics — contains modified Copernicus Sentinel data";
+  "Imagery: EOX Sentinel-2 cloudless mosaics — modified Copernicus Sentinel data, CC BY-NC-SA 4.0 (non-commercial use)";
+export const EOX_TILE_ATTRIBUTION =
+  '<a href="https://cloudless.eox.at/" target="_blank" rel="noreferrer">EOX Cloudless</a> · Modified Copernicus Sentinel data · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noreferrer">CC BY-NC-SA 4.0</a>';
 
 export function eoxTileUrl(year) {
   return (

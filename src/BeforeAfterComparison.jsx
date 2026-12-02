@@ -87,6 +87,7 @@ export default function BeforeAfterComparison() {
       id="comparison"
       className="section compareSection"
       aria-labelledby="compare-title"
+      aria-describedby="compare-description"
     >
       <div className="eyebrow">Change Detection</div>
       <h2 id="compare-title">
@@ -94,12 +95,16 @@ export default function BeforeAfterComparison() {
         <br />
         Comparison
       </h2>
+      <p id="compare-description" className="sourceLine">
+        Select a location to compare matching Sentinel-2 mosaic windows.
+      </p>
 
       <select
         className="compareSelect"
         value={siteId}
         onChange={(e) => setSiteId(e.target.value)}
         aria-label="Select monitoring location"
+        aria-controls="comparison"
       >
         {COMPARISON_SITES.map((s) => (
           <option key={s.id} value={s.id}>
@@ -116,8 +121,8 @@ export default function BeforeAfterComparison() {
         <YearCard site={site} role="after" year={site.after.year} />
       </div>
 
-      <div className="changeSummary">
-        <div className="sumCard">
+      <div className="changeSummary" aria-live="polite" aria-atomic="true">
+        <div className="sumCard" aria-label={`Forest cover, ${summary.forest ? `${summary.forest.from} to ${summary.forest.to}` : "not available"}`}>
           <b>Forest cover</b>
           <strong>
             {summary.forest

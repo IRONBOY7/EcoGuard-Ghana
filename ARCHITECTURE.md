@@ -11,26 +11,25 @@
 ## 1. Current project — as built (active scope)
 
 Stack: React 18 + Vite on `:5173` (proxies `/api` → `:4000`) + Express
-`server/index.js` on `:4000` with JSON persistence (`server/db.json`).
+`server/index.js` on `:4000` with JSON persistence (`server/db.json`) for local demo use.
 Run: `npm install`, then `npm run dev` (server + client together), open
-http://localhost:5173. Production: `npm run build` + `npm start`
-(Express serves `dist/` + API on `:4000`). Live public site:
-https://eco-guard-ghana.web.app (Firebase hosting, frontend only).
-Data: Firestore-first when configured (currently not) → Express demo API →
-bundled demo fallback in `src/api.js`, so map pins, alerts, agencies and
-stats render even on static hosting with no backend.
+http://localhost:5173. Production web hosting: Vercel static Vite build
+(`npm run build`, output `dist/`). Supabase is the configured production data
+source when `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are provided.
+Without them, the local Express API and bundled demo records remain available.
+The current public Supabase and Vercel projects are not configured in this workspace.
 Mobile web app: PWA manifest + icons + production-only service worker
 (`public/`), installable via Add to Home Screen.
 
 ```mermaid
 flowchart TB
-  Browser(["User browser<br/>localhost:5173 (dev)<br/>eco-guard-ghana.web.app (live)"])
+  Browser(["User browser<br/>localhost:5173 (dev)<br/>Vercel (after project setup)"])
 
   subgraph Serve["Serving"]
     direction LR
     Vite["Vite :5173<br/>React 18 SPA — src/main.jsx + styles.css<br/>proxy: /api → localhost:4000"]
     Expr["Express :4000 — server/index.js<br/>cors + express.json<br/>serves API + (prod) dist/"]
-    Host["Firebase Hosting (static)<br/>live site + mvp preview channel<br/>no /api backend"]
+    Host["Vercel (static Vite build)<br/>no local /api backend"]
   end
 
   Browser -->|"GET / (dev)"| Vite
@@ -39,7 +38,7 @@ flowchart TB
 
   subgraph Data["Data layer — src/api.js (independent loaders)"]
     direction TB
-    FS["Firestore first (optional, unconfigured)<br/>alerts · detected_changes · authorities"]
+    FS["Supabase (configured production source)<br/>alerts · detected_changes · authorities · drone_images"]
     EXAPI["Express demo API<br/>db.json: alerts[3] + agencies[5]"]
     BUND["Bundled demo fallback<br/>DEMO_ALERTS EG-001..003<br/>DEMO_AGENCIES x5"]
     State["UI state: alerts · agencies · summary<br/>selected · apiStatus · auth · ee"]
@@ -49,20 +48,22 @@ flowchart TB
   end
 
   Expr --> EXAPI
-  Host -.->|"GET /api/* → 404"| BUND
+  Host -->|"Supabase REST/Auth/Storage"| FS
+  Host -.->|"demo only when Supabase is unconfigured"| BUND
 
   subgraph UI["Sections (src/main.jsx)"]
     direction TB
     Hero["#home hero + MonitoringCoverage radar<br/>API status pill (Online/Offline)"]
     Stats["stats row<br/>24 zones · 3 active · 1 high-risk<br/>verified count (live)"]
     How["#how-it-works<br/>8-step static pipeline"]
-    Dash["#monitoring dashboard<br/>Leaflet live map: Esri + NASA daily toggle<br/>risk pins + legend + detection side panel"]
+    Dash["#monitoring dashboard<br/>Leaflet imagery: Esri + EOX Sentinel-2 2025 annual mosaic + NASA daily MODIS<br/>risk pins + site focus + legend + observation panel"]
     BA["Before/After comparison<br/>EOX Sentinel-2 windows + published change figures"]
     Alerts["#alerts centre<br/>cards EG-001..003: risk · location<br/>coords · date · status"]
     Agencies["#agencies grid (5 agencies)"]
     EE["Earth Engine connection<br/>modal: bring-your-own-account<br/>opens EE app via VITE_EE_APP_URL"]
     Modal["detection modal (pin click)<br/>risk · date · lat/lng · verify"]
-    Auth["AuthModal (Firebase Auth, when configured)"]
+    Auth["AuthModal (Supabase Auth, when configured)"]
+    Gallery["Drone imagery gallery<br/>private Storage + signed URLs"]
     About["#about + footer<br/>Detect. Alert. Protect and Restore."]
   end
 
@@ -94,7 +95,7 @@ right is RESERVED for later — adopt a row only when its trigger is met.
 | ---------------------- | ------------------- | ------------- |
 | Demo alerts (EG-001..003); verify persists to `server/db.json` | Persisted reports with Pending → Assigned → Completed lifecycle + citizen/collector/admin roles | §4 |
 | Static 8-step pipeline section | Live satellite ingest + AI change detection + GIS layers | §3 |
-| Leaflet live map (Esri + NASA daily toggle), risk pins + legend, detection modal, Before/After comparison | Risk filters, zone detail panels | §5 |
+| Leaflet map with Esri, EOX Sentinel-2 2025 annual mosaic and NASA daily MODIS layers; risk filters, site focusing, selected-observation panel and Before/After comparison | Validated satellite-derived detections and analysis layers | §5 |
 | Bundled demo fallback — map, alerts, agencies, stats render on static hosting | — | §1 |
 | Agencies info grid (static) | Agency accounts + dispatch → accept → complete workflows | §6 |
 | Earth Engine modal (bring-your-own-account); button opens modal or EE app URL | Register EE project + set `VITE_EE_APP_URL` once the EE app is published | README note |

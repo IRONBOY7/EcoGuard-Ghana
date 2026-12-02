@@ -5,6 +5,7 @@ A student innovation prototype for satellite-based environmental monitoring in G
 ## Stack
 - React + Vite frontend
 - Node.js + Express backend
+- Supabase Auth, Postgres, and private Storage for configured deployments
 - Lucide React icons
 - REST API
 - Responsive CSS
@@ -19,26 +20,38 @@ A student innovation prototype for satellite-based environmental monitoring in G
 
 The API runs on `http://localhost:4000`.
 
-## Data persistence (MVP)
+## Supabase setup
 
-Alert/agency data lives in `server/db.json` (committed as seed data) and
-every write is saved back to it, so reports survive server restarts.
+1. Create or choose the Supabase project shared by EcoGuard web and Pilot.
+2. Inspect existing drone imagery data and Storage policies, then apply the
+   migrations in order:
+   - `supabase/migrations/20261129200000_initial_ecoguard_supabase.sql`
+   - `supabase/migrations/20261202000000_drone_fleet_monitoring.sql`
+3. Configure `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` from
+   `.env.example`. The anon/publishable key is client-safe; never use a
+   service-role key in the browser or Android app.
+4. Create an account with the app, then grant trusted operators their role in
+   Supabase SQL Editor (see `docs/supabase-integration-contract.md`).
+5. Use the same project URL and public key in EcoGuard Pilot. Upload access is
+   limited to authenticated users with the `pilot` role.
 
-> Free-tier hosts such as Render use ephemeral disks: the file resets when
-> the service itself restarts. For disk that survives restarts on a free
-> plan, use a host with a persistent volume (e.g. Fly.io) or move to
-> Firestore (see ARCHITECTURE.md).
+The initial migration creates private `drone-images` and
+`verification-evidence` buckets, role-scoped RLS, demo reference rows, and
+verification RPCs. The second migration adds protected drone telemetry and
+pilot-report tables.
+`server/db.json` remains a local-only demo fallback.
 
-## Deploy (Render free tier)
+## Deploy to Vercel
 
-1. Push this repo to GitHub (history: `git init`, add remote, push).
-2. Render dashboard → New → Web Service → select the repo (render.yaml
-   is picked up automatically).
-3. Add the `VITE_FIREBASE_*` env vars in Render (from `.env.example`)
-   if you want the Auth UI live; add `FIREBASE_SERVICE_ACCOUNT`
-   (service-account JSON) to enforce sign-in on `/api` writes.
-   Without them the app runs in open MVP demo mode.
-4. Deploy. The service sleeps when idle and wakes in ~30s.
+1. Import the Git repository into Vercel.
+2. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in Vercel for Preview
+   and Production.
+3. Use the included Vite settings (`npm run build`, output directory `dist`)
+   and deploy.
+
+The static Vercel deployment uses Supabase directly; it does not host the
+local Express demo API. Apply the database migration and configure Supabase
+Auth redirect URLs for the Vercel domains before testing sign-in.
 
 ## Mobile web app (PWA)
 
@@ -56,7 +69,42 @@ every write is saved back to it, so reports survive server restarts.
 - `GET /api/agencies`
 - `POST /api/alerts/:id/verify`
 
+## Satellite imagery
+
+The Environmental Map can display Esri World Imagery, NASA GIBS daily MODIS
+imagery, or EOX's Sentinel-2 2025 cloudless annual mosaic. Sentinel tiles are
+served from EOX's public WMTS endpoint and need no API key; selecting an alert
+zooms to its coordinates. The Sentinel mosaic is annual imagery, not a live
+feed, and the demo alert pins are not satellite-derived mining detections.
+ESA describes Sentinel-2's revisit time as five days, so it cannot provide
+continuous live video.
+
+The home Monitoring Coverage map uses the same real tile sources. It only
+plots non-demo observation records that include coordinates; the decorative
+SVG map and fabricated home-page site pins have been removed. The satellite
+base layer remains available while live observation records are empty.
+
+EOX's 2025 layer is published under CC BY-NC-SA 4.0. Keep the map attribution
+visible and do not use that layer commercially without an appropriate EOX
+commercial license. See [EOX Cloudless](https://cloudless.eox.at/) and
+[ESA Sentinel-2](https://www.esa.int/Applications/Observing_the_Earth/Copernicus/Sentinel-2).
+
 ## Important
-The displayed monitoring results are demonstration data. Real satellite imagery, AI change detection, GIS layers, authentication, notifications and authorized agency workflows require additional integrations and validation.
+Bundled monitoring results are demonstration data. Supabase authentication,
+RLS, and storage policies must be configured by applying both migrations
+before production writes. AI change detection, validated galamsey classifications,
+GIS analysis layers, notifications, and authorized agency workflows require
+additional integrations and validation.
 
 Replace the Earth Engine button destination in `src/main.jsx` when the public EcoGuard Ghana Earth Engine App URL is available.
+
+See `docs/supabase-integration-contract.md` for the shared web/Pilot schema,
+object-path format, access model, and setup checks. Legacy Firebase deployment
+files and the unreferenced `functions/` package are retained for reference but
+are no longer used by the active web app.
+
+Mission Control reads private `drone_telemetry` and `drone_reports` records
+from Supabase and refreshes telemetry every 15 seconds. The web repository
+contains the dashboard and database contract, but not the EcoGuard Pilot app;
+the mobile uploader must use the same Supabase project and authenticated
+pilot account before real fleet health or reports can appear.

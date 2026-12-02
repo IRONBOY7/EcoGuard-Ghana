@@ -3,9 +3,8 @@ import { KeyRound, Satellite, X } from "lucide-react";
 import "./EarthEngineModal.css";
 
 /**
- * Bring-your-own-account Earth Engine gate.
- * Every user connects with their OWN account + personal Client ID —
- * EcoGuard stores no shared key (browser localStorage only).
+ * Local Earth Engine project settings form. Earth Engine is not connected to
+ * the current prototype; these values are stored in browser localStorage only.
  */
 export default function EarthEngineModal({ initial, onClose, onConnect }) {
   const [own, setOwn] = useState(!!initial?.ownAccount);
@@ -60,24 +59,23 @@ export default function EarthEngineModal({ initial, onClose, onConnect }) {
           <span className="eeBadge">
             <Satellite size={22} />
           </span>
-          <h3>Connect Google Earth Engine</h3>
+          <h3>Earth Engine setup</h3>
         </div>
         <p className="eeNote">
-          EcoGuard pulls live <b>Sentinel-2</b> satellite imagery for Ghana and
-          computes real before/after change detection for each site using{" "}
-          <b>your own</b> Google Earth Engine account. Access to the Google
-          Earth satellite view requires your personal token — EcoGuard provides
-          no shared key.
+          Google Earth Engine is <b>not connected</b> to this prototype. The
+          map currently offers an EOX Sentinel-2 2025 annual cloudless mosaic
+          (not live imagery), Esri imagery, and NASA daily MODIS. Saving the
+          fields below only stores them in this browser; it does not
+          authenticate with Earth Engine or run image analysis.
         </p>
 
         <div className="eeBox">
           <div className="eeBoxHead">
-            <KeyRound size={15} /> Create your own Earth Engine account first
+            <KeyRound size={15} /> Your own Earth Engine account
           </div>
           <p>
-            Every user who clicks the Google Earth satellite view must create
-            and use <b>their own</b> Earth Engine account. Earth Engine is free
-            for education and research.
+            Earth Engine is available for research and education. This prototype
+            does not yet request Google sign-in or connect an Earth Engine app.
           </p>
           <a
             className="primary full"
@@ -94,15 +92,15 @@ export default function EarthEngineModal({ initial, onClose, onConnect }) {
               onChange={(e) => setOwn(e.target.checked)}
             />
             <span>
-              I have created my <b>own</b> Earth Engine account and I will use
-              my personal token.
+              I have my <b>own</b> Earth Engine account and understand this app
+              does not connect to it yet.
             </span>
           </label>
         </div>
 
         <label className="eeField">
-          Your personal OAuth 2.0 Client ID{" "}
-          <span className="opt">(your token — required)</span>
+          Google OAuth 2.0 Client ID{" "}
+          <span className="opt">(public identifier; saved locally only)</span>
           <input
             value={clientId}
             onChange={(e) => setClientId(e.target.value)}
@@ -130,7 +128,7 @@ export default function EarthEngineModal({ initial, onClose, onConnect }) {
 
         <div className="eeBtns">
           <button className="primary" onClick={submit}>
-            Connect with my Earth Engine account
+            Save settings in this browser
           </button>
           <button className="ghost" onClick={onClose}>
             Cancel

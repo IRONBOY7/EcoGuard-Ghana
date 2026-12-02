@@ -1,16 +1,20 @@
 import { useState } from "react";
 import { X } from "lucide-react";
 import "./EarthEngineModal.css";
-import { registerUser, signInUser } from "./firebase";
-import { createUserProfile } from "./api";
+import {
+  isSupabaseConfigured,
+  registerUser,
+  signInUser,
+} from "./supabase";
 
 function friendlyError(err) {
-  const code = err?.code || "";
-  if (code.includes("invalid-credential")) return "Incorrect email or password.";
-  if (code.includes("email-already-in-use"))
+  const code = err?.code || err?.message || "";
+  if (/invalid.login.credentials|invalid.email.or.password/i.test(code))
+    return "Incorrect email or password.";
+  if (/user.already.registered|email.already.in.use/i.test(code))
     return "An account with this email already exists — try signing in.";
-  if (code.includes("invalid-email")) return "That email address looks invalid.";
-  if (code.includes("network-request-failed"))
+  if (/invalid.email/i.test(code)) return "That email address looks invalid.";
+  if (/network|fetch failed/i.test(code))
     return "Network error — check your connection and retry.";
   return err?.message || "Authentication failed.";
 }
@@ -30,6 +34,10 @@ export default function AuthModal({ notice, onClose, onAuthed }) {
   const submit = async (event) => {
     event?.preventDefault();
     setError("");
+    if (!isSupabaseConfigured) {
+      setError("Supabase is not configured. Add the project URL and public anon key to .env.");
+      return;
+    }
     if (!email.trim() || password.length < 6) {
       setError("Enter a valid email and a password of 6+ characters.");
       return;
@@ -42,12 +50,12 @@ export default function AuthModal({ notice, onClose, onAuthed }) {
           setBusy(false);
           return;
         }
-        const cred = await registerUser(email.trim(), password);
-        await createUserProfile(cred.user.uid, {
-          name: name.trim(),
-          email: email.trim(),
-        });
-        onAuthed(cred.user);
+        const cred = await registerUser(email.trim(), password, name.trim());
+        if (cred.session) {
+          onAuthed(cred.user);
+        } else {
+          setError("Check your email to confirm your account, then sign in.");
+        }
       } else {
         const cred = await signInUser(email.trim(), password);
         onAuthed(cred.user);
@@ -74,6 +82,11 @@ export default function AuthModal({ notice, onClose, onAuthed }) {
         <div className="eeHead">
           <h3>{mode === "login" ? "Authority sign-in" : "Create account"}</h3>
         </div>
+        {!isSupabaseConfigured && (
+          <p className="authNote" role="status">
+            Supabase setup is required before accounts can be created or used.
+          </p>
+        )}
         {notice && <p className="authNote">{notice}</p>}
         <form onSubmit={submit}>
           {mode === "register" && (

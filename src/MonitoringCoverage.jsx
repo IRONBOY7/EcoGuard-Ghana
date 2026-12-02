@@ -20,6 +20,11 @@ export default function MonitoringCoverage({
   coverageLevel = DEFAULT_COVERAGE_DATA.coverageLevel,
   active = DEFAULT_COVERAGE_DATA.active,
 }) {
+  const numericLevel = Number(coverageLevel);
+  const safeCoverageLevel = Number.isFinite(numericLevel)
+    ? Math.min(4, Math.max(0, Math.round(numericLevel)))
+    : 0;
+
   return (
     <section
       className="mc-card"
@@ -60,20 +65,20 @@ export default function MonitoringCoverage({
       <div
         className="mc-bars"
         role="status"
-        aria-label={`Coverage signal ${coverageLevel} of 4, monitoring ${active ? "active" : "paused"}`}
+        aria-label={`Demo coverage signal ${safeCoverageLevel} of 4, monitoring view ${active ? "active" : "paused"}`}
       >
         {[0, 1, 2, 3].map((i) => (
           <span
             key={i}
             aria-hidden="true"
-            className={i === 0 ? "mc-bar mc-bar-live" : "mc-bar"}
-            style={{ opacity: i < coverageLevel ? BAR_OPACITIES[i] : 0.12 }}
+            className={i === 0 && active ? "mc-bar mc-bar-live" : "mc-bar"}
+            style={{ opacity: i < safeCoverageLevel ? BAR_OPACITIES[i] : 0.12 }}
           />
         ))}
       </div>
 
       <span className="mc-sr-only">
-        Monitoring {active ? "active" : "paused"} for {location}
+        Demo monitoring view {active ? "active" : "paused"} for {location}
       </span>
     </section>
   );

@@ -1,0 +1,206 @@
+.droneMission {
+  min-height: 65vh;
+  padding: clamp(24px, 5vw, 64px);
+  color: var(--text, #f5f8f6);
+}
+
+.droneMissionHeader,
+.dronePanelHeading,
+.droneMissionActions,
+.droneFleetCardTop,
+.droneFleetIdentity,
+.droneReportTop,
+.droneReportMeta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.droneMissionHeader {
+  align-items: flex-end;
+  margin-bottom: 26px;
+}
+
+.droneMissionHeader h1 {
+  margin: 8px 0;
+  font: 600 clamp(32px, 4vw, 48px)/1.08 "Manrope", sans-serif;
+  letter-spacing: -1.6px;
+}
+
+.droneMissionHeader p,
+.droneFleetIdentity span,
+.droneRefreshNote,
+.droneReportTop time,
+.droneReportMeta span {
+  color: var(--text-dim, #a4b7aa);
+}
+
+.droneMissionHeader p { margin: 0; }
+.droneMissionActions { flex-wrap: wrap; justify-content: flex-end; }
+.droneMissionRefresh { display: inline-flex; align-items: center; gap: 8px; }
+
+.droneConnection,
+.droneHealthBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 10px;
+  border: 1px solid var(--glass-line, rgba(197,226,207,.18));
+  border-radius: 999px;
+  color: #b6c4bb;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.droneConnection i,
+.droneHealthBadge i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #89978d;
+}
+
+.droneConnection.connected i,
+.droneHealthBadge.healthy i { background: #4cd38a; }
+.droneHealthBadge.warning i { background: #f5bd57; }
+.droneHealthBadge.critical i { background: #ff7070; }
+.droneHealthBadge.offline i { background: #89978d; }
+
+.droneMissionState,
+.droneMissionEmpty,
+.droneMissionError {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 32px;
+  border: 1px solid var(--glass-line, rgba(197,226,207,.18));
+  border-radius: 16px;
+  background: rgba(8,28,20,.75);
+  text-align: center;
+}
+
+.droneMissionState { min-height: 270px; }
+.droneMissionState > svg,
+.droneMissionEmpty > svg { color: #75d9a5; }
+.droneMissionState h2,
+.droneMissionEmpty b { margin: 0; font-size: 17px; }
+.droneMissionState p,
+.droneMissionEmpty span { max-width: 560px; margin: 0; color: var(--text-dim, #a4b7aa); line-height: 1.6; }
+
+.droneMissionError {
+  flex-direction: row;
+  justify-content: flex-start;
+  margin-bottom: 18px;
+  border-color: rgba(255,112,112,.45);
+  color: #ffb1b1;
+  text-align: left;
+}
+
+.droneMissionMetrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.droneMissionMetrics article {
+  position: relative;
+  min-height: 112px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 16px;
+  overflow: hidden;
+  border: 1px solid var(--glass-line, rgba(197,226,207,.18));
+  border-radius: 14px;
+  background: rgba(8,28,20,.75);
+}
+
+.droneMissionMetrics article span { color: var(--text-dim, #a4b7aa); font-size: 11px; }
+.droneMissionMetrics article b { font: 600 26px "Manrope", sans-serif; }
+.droneMissionMetrics article svg { position: absolute; top: 16px; right: 16px; color: #75d9a5; opacity: .8; }
+
+.droneMissionSections {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(300px, .85fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.droneFleetPanel,
+.droneReportsPanel {
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid var(--glass-line, rgba(197,226,207,.18));
+  border-radius: 16px;
+  background: rgba(8,28,20,.75);
+}
+
+.dronePanelHeading { align-items: flex-end; margin-bottom: 16px; }
+.dronePanelHeading h2 { margin: 6px 0 0; font: 600 21px "Manrope", sans-serif; }
+.droneRefreshNote,
+.droneReportCount { display: inline-flex; align-items: center; gap: 6px; font-size: 10px; white-space: nowrap; }
+.droneRefreshNote svg { color: #75d9a5; }
+
+.droneMissionEmpty { min-height: 180px; padding: 24px; }
+.droneMissionEmpty.compact { min-height: 150px; }
+
+.droneFleetList,
+.droneReportList { display: grid; gap: 10px; }
+
+.droneFleetCard,
+.droneReportCard {
+  padding: 15px;
+  border: 1px solid rgba(197,226,207,.12);
+  border-radius: 12px;
+  background: rgba(255,255,255,.025);
+}
+
+.droneFleetIdentity { justify-content: flex-start; min-width: 0; }
+.droneFleetIcon { width: 38px; height: 38px; display: grid; flex: 0 0 38px; place-items: center; border: 1px solid var(--glass-line, rgba(197,226,207,.18)); border-radius: 10px; color: #75d9a5; }
+.droneFleetIdentity h3,
+.droneReportCard h3 { margin: 0 0 4px; font-size: 14px; }
+.droneFleetIdentity span { display: block; font-size: 10px; }
+
+.droneHealthBadge { font-size: 10px; }
+.droneHealthGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(197,226,207,.12);
+}
+
+.droneHealthGrid > div { min-width: 0; display: grid; gap: 6px; }
+.droneHealthGrid span { display: flex; align-items: center; gap: 5px; color: var(--text-dim, #a4b7aa); font-size: 10px; }
+.droneHealthGrid span svg { color: #75d9a5; }
+.droneHealthGrid b { overflow-wrap: anywhere; font-size: 11px; font-weight: 600; }
+.droneHealthGrid b.attention { color: #ffb4a1; }
+
+.droneReportCard h3 { margin-top: 11px; }
+.droneReportCard p { margin: 0; color: var(--text-dim, #a4b7aa); font-size: 11px; line-height: 1.55; }
+.droneReportTop time { font-size: 10px; }
+.droneReportSeverity { color: #a4b7aa; font-size: 9px; font-weight: 700; text-transform: uppercase; }
+.droneReportSeverity.medium,
+.droneReportSeverity.high { color: #f5bd57; }
+.droneReportSeverity.critical { color: #ff7070; }
+.droneReportMeta { margin-top: 12px; font-size: 9px; }
+.droneReportMeta b { color: #c9d8ce; font-size: 9px; text-transform: capitalize; }
+
+@media (max-width: 900px) {
+  .droneMissionSections { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 650px) {
+  .droneMissionHeader { align-items: flex-start; flex-direction: column; }
+  .droneMissionActions { justify-content: flex-start; }
+  .droneMissionMetrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .droneFleetCardTop { align-items: flex-start; flex-direction: column; }
+  .droneHealthGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dronePanelHeading { align-items: flex-start; flex-direction: column; }
+}

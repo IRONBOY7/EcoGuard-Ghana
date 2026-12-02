@@ -2,6 +2,7 @@ const express = require("express");
 const cors = require("cors");
 const fs = require("fs");
 const path = require("path");
+require("dotenv").config();
 
 const app = express();
 const PORT = process.env.PORT || 4000;
@@ -12,8 +13,8 @@ app.use(express.json());
 // ---------------------------------------------------------------------------
 // JSON-file persistence (MVP): demo data survives server restarts.
 // NOTE: free-tier hosts (e.g. Render free) use ephemeral disks, so the file
-// resets when the service itself restarts. For persistent free hosting, use
-// a host with a disk/volume (e.g. Fly.io volume) or move to Firestore.
+// resets when the service itself restarts. Supabase is the production data
+// store; this file remains a local demo fallback.
 // ---------------------------------------------------------------------------
 const DB_FILE = path.join(__dirname, "db.json");
 
@@ -35,67 +36,64 @@ const alerts = db.alerts;
 const agencies = db.agencies;
 
 function persist() {
+  const tempFile = `${DB_FILE}.${process.pid}.tmp`;
   try {
-    fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2));
+    fs.writeFileSync(tempFile, JSON.stringify(db, null, 2));
+    fs.renameSync(tempFile, DB_FILE);
   } catch (err) {
-    console.warn("DB write failed:", err.message);
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Firebase Auth check (MVP mode): enforced only when credentials exist.
-// Provide via FIREBASE_SERVICE_ACCOUNT (JSON string),
-// GOOGLE_APPLICATION_CREDENTIALS (key file), or FIREBASE_AUTH_EMULATOR_HOST.
-// Without credentials the API stays open and logs a warning per write.
-// ---------------------------------------------------------------------------
-let adminAuth = null;
-if (
-  process.env.FIREBASE_SERVICE_ACCOUNT ||
-  process.env.GOOGLE_APPLICATION_CREDENTIALS ||
-  process.env.FIREBASE_AUTH_EMULATOR_HOST
-) {
-  try {
-    const admin = require("firebase-admin");
-    if (process.env.FIREBASE_SERVICE_ACCOUNT) {
-      admin.initializeApp({
-        credential: admin.credential.cert(
-          JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)
-        ),
-      });
-    } else {
-      admin.initializeApp();
-    }
-    adminAuth = admin.auth();
-    console.log("Firebase Auth verification enabled.");
-  } catch (err) {
-    console.warn("MVP mode: Firebase Admin unavailable - writes unauthenticated:", err.message);
-  }
-} else {
-  console.warn(
-    "MVP mode: no Firebase credentials - /api writes are unauthenticated. " +
-      "Set FIREBASE_SERVICE_ACCOUNT to enforce sign-in."
-  );
-}
-
-async function maybeAuth(req, _res, next) {
-  req.firebaseUser = null;
-  const header = req.headers.authorization || "";
-  if (adminAuth && header.startsWith("Bearer ")) {
     try {
-      req.firebaseUser = await adminAuth.verifyIdToken(header.slice(7));
-    } catch {
-      // Invalid/expired token: treated as unauthenticated below.
+      fs.unlinkSync(tempFile);
+    } catch (cleanupErr) {
+      if (cleanupErr.code !== "ENOENT") {
+        console.warn("DB temporary file cleanup failed:", cleanupErr.message);
+      }
     }
+    throw err;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Verify Supabase access tokens when configured. Only the public anon key is
+// needed to validate a bearer token; service-role credentials never belong here.
+// ---------------------------------------------------------------------------
+const supabaseUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "").replace(/\/+$/, "");
+const supabaseAnonKey = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || "";
+if (Boolean(supabaseUrl) !== Boolean(supabaseAnonKey)) {
+  throw new Error("Set both SUPABASE_URL and SUPABASE_ANON_KEY to enable Supabase-backed API auth.");
+}
+const supabaseAuthEnabled = Boolean(supabaseUrl && supabaseAnonKey);
+
+if (!supabaseAuthEnabled) {
+  console.warn("MVP demo mode: Supabase credentials are not configured; /api writes are unauthenticated.");
+}
+
+async function maybeAuth(req, res, next) {
+  req.supabaseUser = null;
+  const header = req.headers.authorization || "";
+  if (supabaseAuthEnabled && header.startsWith("Bearer ")) {
+    let response;
+    try {
+      response = await fetch(`${supabaseUrl}/auth/v1/user`, {
+        headers: {
+          apikey: supabaseAnonKey,
+          Authorization: header,
+        },
+      });
+    } catch (error) {
+      console.error("Supabase token verification failed:", error.message);
+      return res.status(503).json({ message: "Unable to verify sign-in right now." });
+    }
+    if (response.ok) req.supabaseUser = await response.json();
   }
   next();
 }
 
 function requireAuthOrWarn(req, res, next) {
-  if (adminAuth && !req.firebaseUser) {
+  if (supabaseAuthEnabled && !req.supabaseUser) {
     return res.status(401).json({ message: "Sign in required." });
   }
-  if (!adminAuth) {
-    console.warn("MVP mode: unauthenticated write to", req.path);
+  if (!supabaseAuthEnabled) {
+    console.warn("MVP demo mode: unauthenticated write to", req.path);
   }
   next();
 }
@@ -104,21 +102,31 @@ function requireAuthOrWarn(req, res, next) {
 // API routes (unchanged shapes)
 // ---------------------------------------------------------------------------
 app.get("/api/health", (_req, res) => res.json({ status: "online", service: "EcoGuard Ghana API" }));
-app.get("/api/alerts", (_req, res) => res.json({ demo: true, alerts }));
+app.get("/api/alerts", (_req, res) => res.json({
+  demo: true,
+  alerts: alerts.map((alert) => ({ ...alert, demo: true })),
+}));
 app.get("/api/agencies", (_req, res) => res.json({ agencies }));
 app.get("/api/monitoring/summary", (_req, res) => res.json({
   demo: true,
   monitoredZones: 24,
   activeAlerts: alerts.length,
   highRisk: alerts.filter(a => a.risk === "High").length,
-  verified: 7
+  verified: alerts.filter(a => /Resolved|Completed|Confirmed/.test(a.status || "")).length,
 }));
 
 app.post("/api/alerts/:id/verify", maybeAuth, requireAuthOrWarn, (req, res) => {
   const alert = alerts.find(a => a.id === req.params.id);
   if (!alert) return res.status(404).json({ message: "Alert not found" });
+  const previousStatus = alert.status;
   alert.status = "Field verification requested";
-  persist();
+  try {
+    persist();
+  } catch (err) {
+    alert.status = previousStatus;
+    console.error("DB write failed:", err.message);
+    return res.status(500).json({ message: "Unable to persist verification update." });
+  }
   res.json({ success: true, alert });
 });
 

@@ -1,0 +1,118 @@
+.droneGallery {
+  min-height: 65vh;
+  padding: clamp(24px, 5vw, 64px);
+}
+
+.droneGalleryHeader {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 30px;
+}
+
+.droneGalleryHeader h1 {
+  margin: 8px 0;
+  color: var(--text, #153126);
+  font: 600 clamp(32px, 4vw, 48px)/1.08 "Manrope", sans-serif;
+  letter-spacing: -1.6px;
+}
+
+.droneGalleryHeader p,
+.droneGalleryState p {
+  color: var(--muted, #68776d);
+}
+
+.droneGalleryRefresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.droneGalleryState {
+  min-height: 240px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 32px;
+  border: 1px solid var(--line, #dce5de);
+  border-radius: 18px;
+  background: var(--panel, #fff);
+  color: var(--text, #153126);
+  text-align: center;
+}
+
+.droneGalleryState h2,
+.droneGalleryState p {
+  margin: 0;
+}
+
+.droneGalleryState p {
+  max-width: 560px;
+}
+
+.droneGalleryError {
+  border-color: #eab5aa;
+}
+
+.droneGallerySpinner,
+.spinning {
+  animation: droneGallerySpin 1s linear infinite;
+}
+
+.droneGallerySpinner {
+  width: 30px;
+  height: 30px;
+  border: 3px solid #dce5de;
+  border-top-color: #238653;
+  border-radius: 50%;
+}
+
+.droneGalleryGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+  gap: 18px;
+}
+
+.droneGalleryCard {
+  overflow: hidden;
+  border: 1px solid var(--line, #dce5de);
+  border-radius: 16px;
+  background: var(--panel, #fff);
+}
+
+.droneGalleryCard img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  background: #e9eee9;
+}
+
+.droneGalleryCaption {
+  display: grid;
+  gap: 5px;
+  padding: 14px 16px;
+}
+
+.droneGalleryCaption strong {
+  color: var(--text, #153126);
+}
+
+.droneGalleryCaption time {
+  color: var(--muted, #68776d);
+  font-size: 13px;
+}
+
+@keyframes droneGallerySpin {
+  to { transform: rotate(360deg); }
+}
+
+@media (max-width: 560px) {
+  .droneGalleryHeader {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
