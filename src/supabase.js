@@ -34,7 +34,7 @@ export const watchAuth = (callback) => {
 
 export async function signInUser(email, password) {
   const { data, error } = await requireSupabase().auth.signInWithPassword({
-    email,
+    email: email.trim().toLowerCase(),
     password,
   });
   if (error) throw error;
@@ -43,12 +43,20 @@ export async function signInUser(email, password) {
 
 export async function registerUser(email, password, name) {
   const { data, error } = await requireSupabase().auth.signUp({
-    email,
+    email: email.trim().toLowerCase(),
     password,
     options: { data: { full_name: name } },
   });
   if (error) throw error;
   return { user: data.user, session: data.session };
+}
+
+export async function resendSignupConfirmation(email) {
+  const { error } = await requireSupabase().auth.resend({
+    type: "signup",
+    email: email.trim().toLowerCase(),
+  });
+  if (error) throw error;
 }
 
 export async function signOutUser() {

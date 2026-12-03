@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EcoGuard Ghana | Environmental Map</title>
+<!--
+  COPILOT NOTES
+  -------------
+  Redesign the existing "Environmental Map" page (#monitoring) to match this file.
+  - Keep existing routing/data logic; replace markup + styling only.
+  - All design tokens live in :root. Reuse them everywhere (no hard-coded colours).
+  - Glass surfaces use the .glass class: translucent green fill + backdrop-filter blur + 1px light border.
+  - Layout: top nav -> metrics strip -> 3 columns (detection feed | map | observation + timeline).
+  - Replace the procedural canvas terrain with the real Esri / NASA GIBS tile layer (Leaflet / MapLibre).
+    Keep the overlay markers, risk legend, compass, zoom controls and layer toggles as-is.
+  - Replace the DETECTIONS array with the real API data.
+-->
+<style>
+:root{
+  --bg-0:#020a07; --bg-1:#04130d; --bg-2:#082019;
+  --glass:rgba(16,56,40,.38); --glass-strong:rgba(12,44,31,.62);
+  --stroke:rgba(110,255,190,.14); --stroke-strong:rgba(110,255,190,.32);
+  --text:#e8fff5; --text-dim:#8fb8a5; --text-faint:#5f8473;
+  --accent:#2ee59d; --accent-2:#12b981; --accent-glow:rgba(46,229,157,.35);
+  --high:#ff5c6c; --med:#ffb83d; --low:#2ee59d;
+  --radius:18px; --radius-sm:12px;
+  --font:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  font-family:var(--font);color:var(--text);background:var(--bg-0);
+  background-image:
+    radial-gradient(900px 500px at 10% -10%,rgba(46,229,157,.16),transparent 60%),
+    radial-gradient(800px 600px at 100% 10%,rgba(18,185,129,.12),transparent 60%),
+    radial-gradient(700px 500px at 50% 120%,rgba(46,229,157,.10),transparent 60%);
+  overflow:hidden;
+}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.glass{
+  background:linear-gradient(145deg,rgba(255,255,255,.06),rgba(255,255,255,.015)),var(--glass);
+  border:1px solid var(--stroke);
+  backdrop-filter:blur(22px) saturate(140%);-webkit-backdrop-filter:blur(22px) saturate(140%);
+  box-shadow:0 20px 50px -20px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.06);
+  border-radius:var(--radius);
+}
+.app{height:100vh;padding:16px;display:grid;grid-template-rows:auto auto 1fr;gap:14px;max-width:1920px;margin:0 auto}
+
+/* ---------- TOP NAV ---------- */
+.nav{display:flex;align-items:center;gap:22px;padding:10px 14px 10px 16px}
+.brand{display:flex;align-items:center;gap:11px}
+.brand-mark{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;
+  background:linear-gradient(135deg,var(--accent),var(--accent-2));box-shadow:0 0 24px var(--accent-glow);color:#02130c}
+.brand b{font-size:17px;letter-spacing:.2px}.brand b span{color:var(--accent)}
+.brand small{display:block;font-size:9px;letter-spacing:.22em;color:var(--text-faint);margin-top:1px}
+.clock{font-family:var(--mono);font-size:12px;color:var(--text-dim);line-height:1.35;padding-left:18px;border-left:1px solid var(--stroke)}
+.clock b{color:var(--text);font-weight:600;font-size:13px}
+.tabs{display:flex;gap:4px;margin-left:6px}
+.tab{display:flex;align-items:center;gap:8px;padding:9px 14px;border-radius:11px;font-size:13.5px;color:var(--text-dim);transition:.2s}
+.tab:hover{color:var(--text);background:rgba(255,255,255,.05)}
+.tab.active{color:#02130c;background:linear-gradient(135deg,var(--accent),var(--accent-2));font-weight:600;box-shadow:0 6px 22px -6px var(--accent-glow)}
+.nav-right{margin-left:auto;display:flex;align-items:center;gap:10px}
+.select{display:flex;align-items:center;gap:10px;padding:9px 14px;border-radius:11px;border:1px solid var(--stroke);background:rgba(255,255,255,.04);font-size:13px}
+.icon-btn{width:38px;height:38px;border-radius:11px;border:1px solid var(--stroke);background:rgba(255,255,255,.04);display:grid;place-items:center;position:relative;transition:.2s}
+.icon-btn:hover{border-color:var(--stroke-strong);background:rgba(46,229,157,.1)}
+.icon-btn .dot{position:absolute;top:8px;right:9px;width:7px;height:7px;border-radius:50%;background:var(--high);box-shadow:0 0 8px var(--high)}
+.status{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text-dim);padding:0 6px}
+.status i{width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent);animation:pulse 2s infinite}
+.user{display:flex;align-items:center;gap:10px;padding:5px 12px 5px 5px;border-radius:12px;border:1px solid var(--stroke);background:rgba(255,255,255,.04)}
+.avatar{width:32px;height:32px;border-radius:10px;background:linear-gradient(135deg,#2ee59d,#0b6b49);display:grid;place-items:center;font-weight:700;font-size:12px;color:#02130c}
+.user small{display:block;font-size:10px;color:var(--text-faint)}.user b{font-size:12.5px}
+
+/* ---------- METRICS ---------- */
+.metrics{display:grid;grid-template-columns:repeat(6,1fr);gap:12px}
+.metric{padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;border-radius:14px}
+.metric small{font-size:11px;color:var(--text-dim);line-height:1.25;display:block}
+.metric b{font-size:22px;font-weight:600;letter-spacing:-.3px}
+.metric b em{font-style:normal;font-size:12px;color:var(--text-dim);font-weight:400;margin-left:3px}
+.metric .spark{width:54px;height:24px;opacity:.9}
+.metric.alert b{color:var(--high)}
+
+/* ---------- MAIN GRID ---------- */
+.main{display:grid;grid-template-columns:330px 1fr 410px;gap:14px;min-height:0}
+.panel{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.panel-head{padding:16px 16px 12px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border-radius:12px;background:rgba(0,0,0,.28);border:1px solid var(--stroke)}
+.seg button{padding:8px 0;border-radius:9px;font-size:12.5px;color:var(--text-dim);transition:.2s}
+.seg button.on{background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#02130c;font-weight:600}
+.feed{flex:1;overflow:auto;padding:4px 14px 14px;display:flex;flex-direction:column;gap:12px}
+.feed::-webkit-scrollbar{width:6px}.feed::-webkit-scrollbar-thumb{background:var(--stroke-strong);border-radius:6px}
+.card{padding:14px;border-radius:15px;border:1px solid var(--stroke);background:rgba(255,255,255,.035);cursor:pointer;transition:.25s;position:relative}
+.card:hover{transform:translateY(-2px);border-color:var(--stroke-strong)}
+.card.sel{border-color:var(--accent);background:linear-gradient(160deg,rgba(46,229,157,.16),rgba(46,229,157,.04));box-shadow:0 0 0 1px var(--accent) inset,0 14px 40px -16px var(--accent-glow)}
+.card-top{display:flex;align-items:center;gap:10px}
+.idx{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-weight:700;font-size:13px;font-family:var(--mono)}
+.card h4{font-size:14.5px;font-weight:600;line-height:1.2}
+.card .coord{font-family:var(--mono);font-size:10.5px;color:var(--text-faint);margin-top:3px}
+.badge{margin-left:auto;font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;padding:4px 8px;border-radius:7px}
+.b-high{color:var(--high);background:rgba(255,92,108,.12);border:1px solid rgba(255,92,108,.3)}
+.b-med{color:var(--med);background:rgba(255,184,61,.12);border:1px solid rgba(255,184,61,.3)}
+.b-low{color:var(--low);background:rgba(46,229,157,.12);border:1px solid rgba(46,229,157,.3)}
+.card p{font-size:11.5px;color:var(--text-dim);margin:11px 0;line-height:1.45}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{display:flex;align-items:center;gap:7px;padding:6px 10px;border-radius:9px;font-size:11.5px;background:rgba(0,0,0,.3);border:1px solid var(--stroke)}
+.bar{width:26px;height:6px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden}.bar i{display:block;height:100%;border-radius:3px}
+
+/* ---------- MAP ---------- */
+.map{position:relative;border-radius:var(--radius);overflow:hidden;border:1px solid var(--stroke);box-shadow:0 20px 50px -20px #000}
+#terrain{position:absolute;inset:0;width:100%;height:100%;image-rendering:auto;filter:saturate(1.05) contrast(1.05)}
+.map::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 55%,rgba(2,10,7,.55)),linear-gradient(transparent 70%,rgba(2,10,7,.5))}
+svg.overlay{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none}
+.map-tools{position:absolute;top:14px;left:14px;right:14px;z-index:5;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.tool-group{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:13px;background:var(--glass-strong);border:1px solid var(--stroke);backdrop-filter:blur(18px);font-size:12px}
+.legend{display:flex;gap:12px;align-items:center}.legend span{display:flex;align-items:center;gap:6px;color:var(--text-dim)}
+.legend i{width:8px;height:8px;border-radius:50%}
+.switch{width:36px;height:20px;border-radius:20px;background:rgba(255,255,255,.14);position:relative;transition:.2s}
+.switch::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.2s}
+.switch.on{background:var(--accent-2)}.switch.on::after{left:18px}
+.pill{padding:6px 12px;border-radius:9px;font-size:12px;color:var(--text-dim);border:1px solid transparent}
+.pill.on{background:rgba(46,229,157,.16);color:var(--accent);border-color:var(--stroke-strong)}
+.marker{position:absolute;z-index:4;transform:translate(-50%,-50%);cursor:pointer}
+.hex{width:34px;height:38px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);display:grid;place-items:center;transition:.25s;font:700 11px var(--mono);color:#02130c}
+.marker:hover .hex,.marker.sel .hex{transform:scale(1.25)}
+.marker::before{content:"";position:absolute;inset:-14px;border-radius:50%;border:1.5px solid currentColor;opacity:0;animation:ring 2.4s infinite}
+.marker.sel::before{opacity:.7}
+.marker .tip{position:absolute;left:50%;bottom:48px;transform:translateX(-50%);white-space:nowrap;padding:7px 11px;border-radius:10px;font-size:11.5px;background:var(--glass-strong);border:1px solid var(--stroke-strong);backdrop-filter:blur(14px);opacity:0;pointer-events:none;transition:.2s}
+.marker:hover .tip,.marker.sel .tip{opacity:1}
+.zoom{position:absolute;right:16px;bottom:16px;z-index:5;display:flex;flex-direction:column;gap:6px}
+.zoom .icon-btn{background:var(--glass-strong);backdrop-filter:blur(14px)}
+.compass{position:absolute;left:16px;bottom:16px;z-index:5;width:104px;height:104px;border-radius:50%;background:var(--glass-strong);border:1px solid var(--stroke-strong);backdrop-filter:blur(14px);display:grid;place-items:center}
+.compass svg{width:92px;height:92px}
+.coordbar{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:5;padding:8px 14px;border-radius:11px;font:11px var(--mono);color:var(--text-dim);background:var(--glass-strong);border:1px solid var(--stroke);backdrop-filter:blur(14px)}
+
+/* ---------- RIGHT COLUMN ---------- */
+.right{display:grid;grid-template-rows:1fr auto;gap:14px;min-height:0}
+.obs{position:relative;overflow:hidden;display:flex;flex-direction:column;min-height:0}
+.obs-img{position:relative;flex:1;min-height:150px;margin:0 12px;border-radius:14px;overflow:hidden;border:1px solid var(--stroke)}
+#sat{width:100%;height:100%;display:block}
+.obs-img .tag{position:absolute;left:10px;top:10px;padding:5px 10px;border-radius:8px;font-size:11px;background:var(--glass-strong);backdrop-filter:blur(10px);border:1px solid var(--stroke)}
+.scan{position:absolute;inset:0;background:linear-gradient(transparent,rgba(46,229,157,.18),transparent);height:40%;animation:scan 4.5s linear infinite;pointer-events:none}
+.obs-body{padding:14px 16px 16px}
+.obs-title{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.obs-title h3{font-size:17px;font-weight:600}
+.kv{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.kv div{padding:10px;border-radius:11px;background:rgba(0,0,0,.28);border:1px solid var(--stroke)}
+.kv small{display:block;font-size:10px;color:var(--text-faint);letter-spacing:.05em;text-transform:uppercase}
+.kv b{font-size:15px;font-weight:600;margin-top:2px;display:block}
+.ctrl{padding:14px 16px 16px}
+.ctrl-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.ctrl-head h4{font-size:14px}.ctrl-head small{color:var(--text-faint);font-family:var(--mono);font-size:11px}
+.times{display:flex;justify-content:space-between;font:12px var(--mono);color:var(--text-dim);margin:14px 0 6px}
+input[type=range]{width:100%;-webkit-appearance:none;height:5px;border-radius:5px;background:linear-gradient(90deg,var(--accent) var(--p,50%),rgba(255,255,255,.14) var(--p,50%));outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:#fff;border:3px solid var(--accent);box-shadow:0 0 14px var(--accent-glow);cursor:pointer}
+.player{display:flex;justify-content:center;gap:10px;margin-top:12px;padding:10px;border-radius:13px;background:rgba(0,0,0,.28);border:1px solid var(--stroke)}
+.player button{width:40px;height:36px;border-radius:10px;display:grid;place-items:center;color:var(--text-dim);transition:.2s}
+.player button:hover{background:rgba(255,255,255,.07);color:var(--text)}
+.player button.play{background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#02130c;width:52px}
+.summary{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;margin-top:12px;padding:12px;border-radius:12px;background:rgba(0,0,0,.28);border:1px solid var(--stroke);font-size:12px;color:var(--text-dim)}
+.summary b{color:var(--text);font-weight:500;text-align:right;font-family:var(--mono);font-size:11.5px}
+
+@keyframes pulse{50%{opacity:.4}}
+@keyframes ring{0%{transform:scale(.6);opacity:.8}100%{transform:scale(1.6);opacity:0}}
+@keyframes scan{from{top:-40%}to{top:100%}}
+@keyframes dash{to{stroke-dashoffset:-60}}
+@media(max-width:1280px){.main{grid-template-columns:300px 1fr}.right{display:none}.metrics{grid-template-columns:repeat(3,1fr)}.tabs{display:none}}
+@media(max-width:760px){body{overflow:auto}.app{height:auto}.main{grid-template-columns:1fr}.map{height:480px}.metrics{grid-template-columns:1fr 1fr}.clock,.status{display:none}}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- TOP NAV -->
+  <header class="nav glass">
+    <div class="brand">
+      <div class="brand-mark">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>
+      </div>
+      <div><b>Eco<span>Guard</span> Ghana</b><small>ENVIRONMENTAL INTELLIGENCE</small></div>
+    </div>
+    <div class="clock"><b id="clk">--:--:--</b><br><span id="dte">--</span></div>
+    <nav class="tabs">
+      <button class="tab">Dashboard</button>
+      <button class="tab active">Environmental Map</button>
+      <button class="tab">Mission Control</button>
+      <button class="tab">Alerts</button>
+      <button class="tab">Satellite</button>
+      <button class="tab">Before / After</button>
+    </nav>
+    <div class="nav-right">
+      <div class="status"><i></i>System nominal</div>
+      <button class="select">Region: Ghana <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m6 9 6 6 6-6"/></svg></button>
+      <button class="icon-btn" title="Add zone"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></button>
+      <button class="icon-btn" title="Notifications"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21a2 2 0 0 0 4 0"/></svg><span class="dot"></span></button>
+      <div class="user"><div class="avatar">GH</div><div><small>Agency</small><b>Sign in</b></div></div>
+    </div>
+  </header>
+
+  <!-- METRICS -->
+  <section class="metrics">
+    <div class="metric glass"><div><small>Coverage</small><b>Ghana</b></div><svg class="spark" viewBox="0 0 54 24"><path d="M0 18 8 14 16 16 24 8 32 11 40 5 54 3" fill="none" stroke="#2ee59d" stroke-width="2"/></svg></div>
+    <div class="metric glass"><div><small>Monitoring<br>zones</small></div><b>24</b><svg class="spark" viewBox="0 0 54 24"><path d="M0 12 10 14 20 9 30 12 40 7 54 9" fill="none" stroke="#2ee59d" stroke-width="2"/></svg></div>
+    <div class="metric glass alert"><div><small>Active demo<br>alerts</small></div><b id="mAlerts">3</b><svg class="spark" viewBox="0 0 54 24"><path d="M0 20 10 17 20 18 30 10 40 12 54 2" fill="none" stroke="#ff5c6c" stroke-width="2"/></svg></div>
+    <div class="metric glass"><div><small>Forest<br>change</small></div><b>-2.4<em>%</em></b><svg class="spark" viewBox="0 0 54 24"><path d="M0 4 12 8 24 7 36 15 54 20" fill="none" stroke="#ffb83d" stroke-width="2"/></svg></div>
+    <div class="metric glass"><div><small>Imagery<br>source</small></div><b>Esri</b></div>
+    <div class="metric glass"><div><small>System<br>state</small></div><b style="font-size:15px;display:flex;align-items:center;gap:8px"><i style="width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent)"></i>Demo online</b></div>
+  </section>
+
+  <!-- MAIN -->
+  <main class="main">
+
+    <!-- DETECTION FEED -->
+    <aside class="panel glass">
+      <div class="panel-head">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+          <div><small style="font-size:10px;letter-spacing:.2em;color:var(--text-faint)">DETECTION FEED</small><div style="font-weight:600;font-size:16px;margin-top:3px"><span id="cnt">3</span> demo alerts</div></div>
+          <button class="icon-btn" title="New detection"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg></button>
+        </div>
+        <div class="seg" id="seg"><button class="on" data-f="all">All</button><button data-f="high">High</button><button data-f="zones">Zones</button></div>
+      </div>
+      <div class="feed" id="feed"></div>
+    </aside>
+
+    <!-- MAP -->
+    <section class="map" id="map">
+      <canvas id="terrain"></canvas>
+      <svg class="overlay" id="ov" preserveAspectRatio="none" viewBox="0 0 1000 1000">
+        <defs><filter id="gl"><feGaussianBlur stdDeviation="3"/></filter></defs>
+        <path id="route" d="M60 820 C220 640 330 880 470 700 S720 520 640 360 S860 220 940 120" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="2.2" stroke-dasharray="8 8" style="animation:dash 2s linear infinite" vector-effect="non-scaling-stroke"/>
+        <path d="M60 820 C220 640 330 880 470 700 S720 520 640 360 S860 220 940 120" fill="none" stroke="#2ee59d" stroke-width="5" opacity=".35" filter="url(#gl)" vector-effect="non-scaling-stroke"/>
+      </svg>
+      <div id="markers"></div>
+
+      <div class="map-tools">
+        <div class="tool-group">
+          <b style="font-size:12px">Risk layer</b>
+          <div class="legend"><span><i style="background:var(--high)"></i>High</span><span><i style="background:var(--med)"></i>Medium</span><span><i style="background:var(--low)"></i>Low</span></div>
+        </div>
+        <div class="tool-group">
+          <span style="color:var(--text-dim)">Patrol route</span><button class="switch on" id="swRoute"></button>
+          <span style="width:1px;height:18px;background:var(--stroke)"></span>
+          <button class="pill on" data-mode="sat">Satellite</button>
+          <button class="pill" data-mode="ndvi">NDVI</button>
+          <button class="pill" data-mode="thermal">Thermal</button>
+          <button class="pill">NASA daily</button>
+        </div>
+      </div>
+
+      <div class="compass">
+        <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="none" stroke="rgba(255,255,255,.18)"/><g stroke="rgba(255,255,255,.4)" stroke-width="1">
+          <path d="M50 4v6M50 90v6M4 50h6M90 50h6"/></g>
+          <g font-size="8" fill="#8fb8a5" text-anchor="middle" font-family="monospace"><text x="50" y="20">N</text><text x="82" y="53">E</text><text x="50" y="86">S</text><text x="18" y="53">W</text></g>
+          <path d="M50 24 58 52H42z" fill="#2ee59d"/><path d="M50 76 42 52h16z" fill="rgba(255,255,255,.3)"/></svg>
+      </div>
+      <div class="coordbar" id="coordbar">6.3210° N · 1.7360° W</div>
+      <div class="zoom"><button class="icon-btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg></button><button class="icon-btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14"/></svg></button></div>
+    </section>
+
+    <!-- RIGHT -->
+    <aside class="right">
+      <div class="obs glass">
+        <div class="panel-head" style="padding-bottom:12px">
+          <small style="font-size:10px;letter-spacing:.2em;color:var(--text-faint)">SELECTED OBSERVATION</small>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:3px"><b style="font-size:16px" id="oId">EG-001</b>
+            <button class="icon-btn" style="width:32px;height:32px" title="Expand"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button></div>
+        </div>
+        <div class="obs-img"><canvas id="sat"></canvas><div class="scan"></div><div class="tag" id="oTag">High risk · 2026-11-24</div></div>
+        <div class="obs-body">
+          <div class="obs-title"><h3 id="oName">Amansie South, Ashanti Region</h3><span class="badge b-high" id="oBadge">High</span></div>
+          <div style="font:11.5px var(--mono);color:var(--text-faint);margin-top:4px" id="oCoord">6.321°N · -1.736°W</div>
+          <div class="kv">
+            <div><small>Area</small><b id="oArea">42 ha</b></div>
+            <div><small>Confidence</small><b id="oConf">94%</b></div>
+            <div><small>Cause</small><b id="oCause" style="font-size:12.5px">Mining</b></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="ctrl glass">
+        <div class="ctrl-head"><h4>Imagery timeline</h4><small id="tlLabel">Daily · 11-24</small></div>
+        <div class="seg" style="grid-template-columns:1fr 1fr"><button class="on">Record</button><button>Playback</button></div>
+        <div class="times"><span>Oct 25</span><span id="tNow" style="color:var(--accent)">Nov 24</span><span>Nov 25</span></div>
+        <input type="range" id="tl" min="0" max="100" value="96">
+        <div class="player">
+          <button id="bBack"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+          <button class="play" id="bPlay"><svg id="icoPlay" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg></button>
+          <button id="bFwd"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5l11 7L4 19z"/></svg></button>
+        </div>
+        <div class="summary"><span>Start</span><b>2026-10-25 00:00</b><span>Latest pass</span><b>2026-11-25 06:12</b></div>
+      </div>
+    </aside>
+  </main>
+</div>
+
+<script>
+/* ---------- DATA (replace with real API) ---------- */
+const DETECTIONS=[
+ {id:'EG-001',name:'Amansie South, Ashanti Region',lat:6.321,lng:-1.736,risk:'high',x:.36,y:.58,area:42,conf:94,cause:'Illegal mining',seed:3,r:.11,desc:'Rapid canopy loss and exposed soil detected near river bank.'},
+ {id:'EG-002',name:'Prestea-Huni Valley, Western Region',lat:5.535,lng:-2.105,risk:'med',x:.62,y:.34,area:18,conf:81,cause:'Clearing',seed:7,r:.07,desc:'Moderate vegetation decline along access road corridor.'},
+ {id:'EG-003',name:'Atiwa, Eastern Region',lat:6.221,lng:-0.566,risk:'low',x:.52,y:.78,area:6,conf:67,cause:'Farming',seed:11,r:.04,desc:'Small-scale clearing, within seasonal variation.'}
+];
+const COL={high:'#ff5c6c',med:'#ffb83d',low:'#2ee59d'};
+const LBL={high:'High risk',med:'Medium risk',low:'Low risk'};
+let sel=0,mode='sat',t=.96,filter='all';
+
+/* ---------- FEED ---------- */
+function renderFeed(){
+  const list=DETECTIONS.filter(d=>filter==='all'||filter==='zones'||d.risk===filter);
+  document.getElementById('cnt').textContent=list.length;
+  document.getElementById('feed').innerHTML=list.map(d=>{const i=DETECTIONS.indexOf(d);return `
+  <div class="card ${i===sel?'sel':''}" data-i="${i}">
+    <div class="card-top">
+      <div class="idx" style="background:${COL[d.risk]}22;color:${COL[d.risk]}">0${i+1}</div>
+      <div style="min-width:0"><h4>${d.name.split(',')[0]}</h4><div class="coord">${d.lat.toFixed(3)}, ${d.lng.toFixed(3)}</div></div>
+      <span class="badge b-${d.risk}">${d.risk}</span>
+    </div>
+    <p>${d.desc}</p>
+    <div class="chips">
+      <span class="chip"><span class="bar"><i style="width:${d.conf}%;background:${COL[d.risk]}"></i></span>${d.conf}%</span>
+      <span class="chip">${d.area} ha</span><span class="chip">${d.cause}</span>
+    </div>
+  </div>`}).join('');
+  document.querySelectorAll('.card').forEach(c=>c.onclick=()=>select(+c.dataset.i));
+}
+function renderMarkers(){
+  document.getElementById('markers').innerHTML=DETECTIONS.map((d,i)=>`
+   <div class="marker ${i===sel?'sel':''}" style="left:${d.x*100}%;top:${d.y*100}%;color:${COL[d.risk]}" data-i="${i}">
+     <div class="hex" style="background:${COL[d.risk]}">${i+1}</div>
+     <div class="tip"><b>${d.id}</b> · ${d.name.split(',')[0]}<br><span style="color:var(--text-dim)">${LBL[d.risk]}</span></div>
+   </div>`).join('');
+  document.querySelectorAll('.marker').forEach(m=>m.onclick=()=>select(+m.dataset.i));
+}
+function select(i){
+  sel=i;const d=DETECTIONS[i];
+  document.getElementById('oId').textContent=d.id;
+  document.getElementById('oName').textContent=d.name;
+  document.getElementById('oCoord').textContent=`${d.lat}°N · ${d.lng}°W`;
+  document.getElementById('oArea').textContent=d.area+' ha';
+  document.getElementById('oConf').textContent=d.conf+'%';
+  document.getElementById('oCause').textContent=d.cause;
+  const b=document.getElementById('oBadge');b.className='badge b-'+d.risk;b.textContent=d.risk;
+  document.getElementById('oTag').textContent=LBL[d.risk]+' · 2026-11-24';
+  document.getElementById('coordbar').textContent=`${d.lat.toFixed(4)}° N · ${Math.abs(d.lng).toFixed(4)}° W`;
+  renderFeed();renderMarkers();drawSat();
+}
+
+/* ---------- PROCEDURAL TERRAIN (swap for real tiles in production) ---------- */
+const rnd=(x,y,s)=>{const n=Math.sin(x*127.1+y*311.7+s*74.7)*43758.5453;return n-Math.floor(n)};
+function vn(x,y,s){const xi=Math.floor(x),yi=Math.floor(y),xf=x-xi,yf=y-yi,u=xf*xf*(3-2*xf),v=yf*yf*(3-2*yf);
+  const a=rnd(xi,yi,s),b=rnd(xi+1,yi,s),c=rnd(xi,yi+1,s),d=rnd(xi+1,yi+1,s);return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v}
+function fbm(x,y,s){let v=0,a=.5,f=1;for(let i=0;i<4;i++){v+=a*vn(x*f,y*f,s+i);f*=2;a*=.5}return v}
+function ramp(v,stops){for(let i=1;i<stops.length;i++){if(v<=stops[i][0]){const a=stops[i-1],b=stops[i],k=(v-a[0])/(b[0]-a[0]);return a[1].map((c,j)=>c+(b[1][j]-c)*k)}}return stops[stops.length-1][1]}
+const NDVI=[[0,[120,30,30]],[.35,[230,170,60]],[.6,[110,190,70]],[1,[10,110,50]]];
+const THERM=[[0,[20,10,60]],[.4,[180,40,90]],[.7,[250,150,40]],[1,[255,240,180]]];
+function paint(cv,W,H,seed,zoom,focus,m,tt){
+  cv.width=W;cv.height=H;const ctx=cv.getContext('2d'),img=ctx.createImageData(W,H);
+  for(let py=0;py<H;py++)for(let px=0;px<W;px++){
+    const x=px/W,y=py/H,n=fbm(x*zoom*4,y*zoom*4,seed),n2=fbm(x*zoom*16,y*zoom*16,seed+9);
+    let veg=Math.min(1,Math.max(0,.35+n*.9+(n2-.5)*.25));
+    // river
+    const ry=.5+.16*Math.sin(x*5+seed)+.07*Math.sin(x*13+seed*2),rd=Math.abs(y-ry);
+    let water=rd<.012+.006*Math.sin(x*30);
+    // mining scars grow with time
+    let scar=0;
+    for(const f of focus){const dx=(x-f.x)*(W/H),dy=y-f.y,dist=Math.hypot(dx,dy),rr=f.r*(.35+.65*tt)*(1+.55*(fbm(x*40,y*40,seed+3)-.5));if(dist<rr)scar=Math.max(scar,1-dist/rr)}
+    veg=veg*(1-scar*.95);
+    let c;
+    if(water)c=[70,95,80];
+    else if(m==='ndvi')c=ramp(veg,NDVI);
+    else if(m==='thermal')c=ramp(1-veg*.85+scar*.2,THERM);
+    else{const g=40+veg*95,tex=(n2-.5)*40;c=[g*.55+tex*.4+scar*120,g+tex+scar*50,g*.45+tex*.3+scar*20];
+      if(scar>.1)c=[120+scar*40+tex,92+scar*20,60+tex*.5]}
+    if(rd<.03&&!water&&m==='sat'){c=[c[0]*.8+30,c[1]*.85+20,c[2]*.8]}
+    const k=(py*W+px)*4;img.data[k]=c[0];img.data[k+1]=c[1];img.data[k+2]=c[2];img.data[k+3]=255}
+  ctx.putImageData(img,0,0);
+}
+const tv=document.getElementById('terrain'),sv=document.getElementById('sat');
+function drawMap(){paint(tv,320,260,5,1,DETECTIONS.map(d=>({x:d.x,y:d.y,r:d.r})),mode,t)}
+function drawSat(){const d=DETECTIONS[sel];paint(sv,200,130,d.seed,2.2,[{x:.5,y:.5,r:d.r*2.4}],mode,t)}
+
+/* ---------- CONTROLS ---------- */
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('[data-mode]').forEach(x=>x.classList.remove('on'));b.classList.add('on');mode=b.dataset.mode;drawMap();drawSat()});
+document.querySelectorAll('#seg button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('#seg button').forEach(x=>x.classList.remove('on'));b.classList.add('on');filter=b.dataset.f;renderFeed()});
+document.getElementById('swRoute').onclick=e=>{e.currentTarget.classList.toggle('on');document.getElementById('ov').style.display=e.currentTarget.classList.contains('on')?'block':'none'};
+const tl=document.getElementById('tl');
+function setT(v){v=Math.max(0,Math.min(100,v));tl.value=v;t=v/100;tl.style.setProperty('--p',v+'%');
+  const day=new Date(2026,9,25+Math.round(v/100*31));
+  const s=day.toLocaleDateString('en',{month:'short',day:'numeric'});
+  document.getElementById('tNow').textContent=s;
+  document.getElementById('tlLabel').textContent='Daily · '+String(day.getMonth()+1).padStart(2,'0')+'-'+String(day.getDate()).padStart(2,'0');
+  drawMap();drawSat()}
+tl.oninput=()=>setT(+tl.value);
+let timer=null;
+document.getElementById('bPlay').onclick=()=>{
+  const ico=document.getElementById('icoPlay');
+  if(timer){clearInterval(timer);timer=null;ico.innerHTML='<path d="M7 4v16l13-8z"/>';return}
+  ico.innerHTML='<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>';
+  if(+tl.value>=100)setT(0);
+  timer=setInterval(()=>{if(+tl.value>=100){document.getElementById('bPlay').click();return}setT(+tl.value+2)},220)};
+document.getElementById('bBack').onclick=()=>setT(+tl.value-5);
+document.getElementById('bFwd').onclick=()=>setT(+tl.value+5);
+
+/* clock */
+function tick(){const n=new Date();document.getElementById('clk').textContent=n.toLocaleTimeString('en-GB');
+  document.getElementById('dte').textContent=n.toLocaleDateString('en-GB')}
+setInterval(tick,1000);tick();
+
+renderFeed();renderMarkers();setT(96);select(0);
+</script>
+</body>
+</html>

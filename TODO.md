@@ -5,8 +5,9 @@
 ## Immediate (prototype correctness)
 
 - [ ] Register the Cloud project with Earth Engine (Cloud Console → Earth Engine → register; accept ToS) — blocks any live EE feature
-- [ ] Enable Email/Password sign-in (Firebase Console → Authentication → Sign-in method) — blocks all auth
-- [ ] Generate a service-account key (Project settings → Service accounts) and run `node functions/seed.js --admin-email you@example.com` to load demo data + grant yourself admin — key file stays out of git
+- [ ] Select the shared Supabase project, inspect existing schema/policies, apply the reviewed migration, and configure Vercel environment variables
+- [ ] Enable Supabase Email/Password sign-in and configure Vercel redirect URLs
+- [ ] Create Supabase accounts for authorized viewers/pilots and assign their roles; never use a service-role key in the client
 - [ ] Set `EE_APP_URL` in `src/main.jsx` to the public Earth Engine App URL once published
 - [ ] Verify the "Explore Historical Images" deep link (`earth.google.com/web/search/Ghana`) resolves correctly; fall back to `https://earth.google.com/` if not
 - [ ] Add previous-day fallback for the NASA GIBS daily layer when yesterday's mosaic is missing
@@ -14,9 +15,9 @@
 
 ## Short-term (make it real)
 
-- [x] Backend code complete (Firestore schema + rules, Cloud Functions, Auth UI, seed script — committed as `feat: add Firebase backend`)
-- [ ] Deploy remaining backend: upgrade project to Blaze (Functions requirement), click Storage Get Started, redeploy `functions` + `storage`
-- [ ] Verify end-to-end verification flow (sign in → request → evidence → authority confirm) after Blaze upgrade
+- [x] Local Supabase web/Pilot integration scaffold, private drone imagery gallery, RLS migration, and Vercel build configuration
+- [ ] Verify end-to-end Supabase verification and drone upload flows after project setup
+- [ ] Deploy the Vite app to the linked Vercel project after configuring Supabase environment variables
 - [ ] Custom monitoring area: let users pick coordinates instead of the fixed Kumasi window
 - [ ] Add 2024/2025 EOX mosaic years as comparison options (layers exist: `s2cloudless-2024_3857`, `s2cloudless-2025_3857`)
 - [ ] Field-validate the VARI/bare-soil prototype estimates (Tano-Offin, Upper Wassaw, Custom) or replace with published figures when available

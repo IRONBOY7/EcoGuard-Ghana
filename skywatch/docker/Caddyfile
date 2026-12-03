@@ -1,0 +1,25 @@
+media.example.com {
+  encode zstd gzip
+
+  @hls path /live/*
+  handle @hls {
+    reverse_proxy localhost:8888
+  }
+
+  @whep path /live/*/whep /live/*/whip
+  handle @whep {
+    reverse_proxy localhost:8889
+  }
+
+  handle {
+    reverse_proxy localhost:8889
+  }
+
+  header {
+    Access-Control-Allow-Origin https://dashboard.example.com
+    Access-Control-Allow-Headers Authorization, Content-Type
+    Access-Control-Allow-Methods GET, POST, OPTIONS, PATCH
+    X-Content-Type-Options nosniff
+    Referrer-Policy no-referrer
+  }
+}

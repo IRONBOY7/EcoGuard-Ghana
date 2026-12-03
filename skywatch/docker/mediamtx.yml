@@ -1,0 +1,34 @@
+logLevel: info
+logDestinations: [stdout]
+
+# Ask the SKYWATCH API to authorize every publish/read request.
+# On Linux, host.docker.internal resolves via extra_hosts in docker-compose.yml.
+authMethod: http
+authHTTPAddress: http://host.docker.internal:3000/api/media/auth
+authHTTPExclude: "^/v3/"
+
+# Protocols used by the configurable ingest path.
+rtmp: yes
+rtmpAddress: :1935
+
+rtsp: yes
+rtspAddress: :8554
+
+srt: yes
+srtAddress: :8890
+
+# Browser playback.
+webrtc: yes
+webrtcAddress: :8889
+webrtcLocalUDPAddress: :8189
+
+hls: yes
+hlsAddress: :8888
+hlsSegmentDuration: 1s
+hlsPartDuration: 200ms
+hlsMuxer: fmp4
+
+paths:
+  all_others:
+    publish: yes
+    read: yes

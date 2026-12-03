@@ -78,6 +78,14 @@ create trigger on_auth_user_created
   after insert or update of email, raw_user_meta_data on auth.users
   for each row execute function public.handle_new_auth_user();
 
+insert into public.profiles (id, email, full_name)
+select
+  id,
+  email,
+  coalesce(raw_user_meta_data ->> 'full_name', '')
+from auth.users
+on conflict (id) do nothing;
+
 create table if not exists public.authorities (
   id text primary key,
   name text not null,

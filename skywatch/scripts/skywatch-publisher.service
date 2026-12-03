@@ -1,0 +1,17 @@
+[Unit]
+Description=SKYWATCH ground-station publisher
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/skywatch
+EnvironmentFile=/opt/skywatch/publisher.env
+ExecStart=/bin/bash /opt/skywatch/scripts/publish-simulated.sh
+Restart=always
+RestartSec=3
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

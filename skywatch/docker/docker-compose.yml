@@ -1,0 +1,21 @@
+services:
+  mediamtx:
+    image: bluenviron/mediamtx:latest
+    container_name: skywatch-mediamtx
+    restart: unless-stopped
+    ports:
+      - "1935:1935"     # RTMP publish
+      - "8554:8554"     # RTSP
+      - "8888:8888"     # HLS
+      - "8889:8889"     # WebRTC / WHEP
+      - "8890:8890/udp" # SRT
+      - "8189:8189/udp" # WebRTC ICE
+      - "9997:9997"     # Control API (restrict in production)
+    volumes:
+      - ./mediamtx.yml:/mediamtx.yml:ro
+      - mediamtx-hls:/mediamtx/hls
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+volumes:
+  mediamtx-hls:
